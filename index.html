@@ -1362,10 +1362,10 @@ function compressImg(file){return new Promise((ok,ko)=>{const u=URL.createObject
 function loadImgs(){const ids=(S.recettes||[]).map(r=>r.photo).filter(p=>p&&!IMG[p]);if(!ids.length)return Promise.resolve(0);return Promise.all(ids.map(p=>IDB.get(p).then(d=>{if(d)IMG[p]=d}).catch(()=>{}))).then(()=>ids.length)}
 const LSK='ag_state_v1';
 let W=null;try{W=JSON.parse(localStorage.getItem('ag_weather')||'null')}catch(e){}
-let SY={synced:{},dirty:{},mt:{},lj:{}};
-(function loadLocal(){setTimeout(()=>{PKEYS.forEach(k=>{SY.lj[k]=JSON.stringify(S[k])})},0);let o=null;try{o=JSON.parse(localStorage.getItem(LSK)||'null')}catch(e){}if(o){PKEYS.forEach(k=>{if(o.state&&o.state[k]!==undefined)S[k]=o.state[k]});SY.synced=o.synced||{};SY.dirty=o.dirty||{};SY.mt=o.mt||{};PKEYS.forEach(k=>{if(SY.synced[k]===undefined&&!SY.dirty[k])SY.synced[k]=JSON.stringify(S[k])})}else{PKEYS.forEach(k=>{SY.synced[k]=JSON.stringify(S[k])})}})();
+let SY={synced:{},dirty:{},mt:{},lj:{},ts:{}};
+(function loadLocal(){setTimeout(()=>{PKEYS.forEach(k=>{SY.lj[k]=JSON.stringify(S[k])})},0);let o=null;try{o=JSON.parse(localStorage.getItem(LSK)||'null')}catch(e){}if(o){PKEYS.forEach(k=>{if(o.state&&o.state[k]!==undefined)S[k]=o.state[k]});SY.synced=o.synced||{};SY.dirty=o.dirty||{};SY.mt=o.mt||{};SY.ts=o.ts||{};PKEYS.forEach(k=>{if(SY.synced[k]===undefined&&!SY.dirty[k])SY.synced[k]=JSON.stringify(S[k])})}else{PKEYS.forEach(k=>{SY.synced[k]=JSON.stringify(S[k])})}})();
 function persist(){const state={};PKEYS.forEach(k=>{state[k]=S[k];const j=JSON.stringify(S[k]);if(SY.lj[k]!==undefined&&SY.lj[k]!==j)SY.mt[k]=Date.now();SY.lj[k]=j;if(j!==SY.synced[k])SY.dirty[k]=1;else{delete SY.dirty[k];delete SY.mt[k]}});
- try{localStorage.setItem(LSK,JSON.stringify({state,synced:SY.synced,dirty:SY.dirty,mt:SY.mt}))}catch(e){}
+ try{localStorage.setItem(LSK,JSON.stringify({state,synced:SY.synced,dirty:SY.dirty,mt:SY.mt,ts:SY.ts}))}catch(e){}
  if(window.sync)sync.schedule()}
 const nowMs=()=>Date.now();
 const visible=it=>!it.timer&&!(it.done&&it.doneAt&&nowMs()-it.doneAt>864e5);
@@ -3273,23 +3273,49 @@ const SB_URL='https://qrmviyztnsmwmheuruyh.supabase.co',SB_KEY='sb_publishable_E
 const DEV=(()=>{try{let d=localStorage.getItem('ag_dev');if(!d){d=Math.random().toString(36).slice(2,10);localStorage.setItem('ag_dev',d)}return d}catch(e){return 'd'+Math.random().toString(36).slice(2,8)}})();
 const authed=()=>{try{return localStorage.getItem('ag_authed')==='1'}catch(e){return false}};
 const setAuthed=v=>{try{v?localStorage.setItem('ag_authed','1'):localStorage.removeItem('ag_authed')}catch(e){}};
+/* Fusion à trois (dernière version commune, cet appareil, en ligne) : chaque élément garde la modification qui a vraiment eu lieu.
+   Un appareil resté en retard ne peut plus remettre d'anciennes données : ce qu'il n'a pas modifié prend la version en ligne. */
+function m3(b,l,r,ln){const J=JSON.stringify,jl=J(l),jr=J(r);if(jl===jr)return l;if(b!==undefined){const jb=J(b);if(jl===jb)return r;if(jr===jb)return l}
+  const isO=o=>o!==null&&typeof o==='object'&&!Array.isArray(o),isA=a=>Array.isArray(a)&&a.every(e=>isO(e)&&e.id!=null);
+  if(isA(l)&&isA(r)&&(b===undefined||isA(b))){const bm=new Map((b||[]).map(e=>[String(e.id),e])),lm=new Map(l.map(e=>[String(e.id),e])),rm=new Map(r.map(e=>[String(e.id),e]));
+    let mx=Math.max(0,...l.map(e=>+e.id||0),...r.map(e=>+e.id||0));const out=[],extra=[];
+    r.forEach(re=>{const id=String(re.id),le=lm.get(id),be=bm.get(id);
+      if(!le){if(!be||J(be)!==J(re))out.push(re);return}
+      if(!be&&J(le)!==J(re)){out.push(re);extra.push({...le,id:typeof le.id==='number'?++mx:le.id+'_'+DEV});return}
+      out.push(m3(be,le,re,ln))});
+    l.forEach((le,i)=>{const id=String(le.id);if(rm.has(id))return;const be=bm.get(id);if(be&&J(be)===J(le))return;
+      let at=out.length;for(let j=i-1;j>=0;j--){const p=out.findIndex(e=>String(e.id)===String(l[j].id));if(p>=0){at=p+1;break}}out.splice(at,0,le)});
+    return out.concat(extra)}
+  if(isO(l)&&isO(r)&&(b===undefined||isO(b))){const o={};new Set([...Object.keys(r),...Object.keys(l)]).forEach(x=>{const bv=isO(b)?b[x]:undefined,lv=l[x],rv=r[x];
+      if(lv===undefined){if(bv!==undefined&&J(bv)===J(rv))return;o[x]=rv;return}
+      if(rv===undefined){if(bv!==undefined&&J(bv)===J(lv))return;o[x]=lv;return}
+      o[x]=m3(bv,lv,rv,ln)});return o}
+  return ln?l:r}
+function fixNextId(){let mx=0;PKEYS.forEach(k=>{if(Array.isArray(S[k]))S[k].forEach(e=>{if(e&&typeof e.id==='number'&&e.id<9000&&e.id>mx)mx=e.id})});if(!(S.nextId>mx)){S.nextId=mx+1;SY.dirty.nextId=1;return true}return false}
 window.sync=(function(){
-  let sb=null,userId=null,timer=0,pushing=false,subscribed=false;
+  let sb=null,userId=null,timer=0,pushing=false,subscribed=false,pulled=false,rp=0;
   function schedule(){if(!userId)return;clearTimeout(timer);timer=setTimeout(push,700)}
-  function push(){if(!sb||!userId||pushing)return;const keys=Object.keys(SY.dirty);if(!keys.length)return;pushing=true;
-    const sent={},now=new Date().toISOString(),rows=keys.map(k=>{sent[k]=JSON.stringify(S[k]);return{user_id:userId,key:k,value:S[k],device:DEV,updated_at:now}});
-    sb.from(TBL).upsert(rows,{onConflict:'user_id,key'}).then(r=>{pushing=false;if(r.error)return;keys.forEach(k=>{SY.synced[k]=sent[k];if(JSON.stringify(S[k])===sent[k]){delete SY.dirty[k];delete SY.mt[k]}});persistQuiet();if(Object.keys(SY.dirty).length)schedule()},()=>{pushing=false})}
-  function apply(k,v,ts){if(PKEYS.indexOf(k)<0)return false;if(SY.dirty[k]){const rt=Date.parse(ts||'')||0;if(!(rt>(SY.mt[k]||0)))return false;delete SY.dirty[k];delete SY.mt[k]}const j=JSON.stringify(v);if(j===JSON.stringify(S[k])){SY.synced[k]=j;return false}S[k]=v;SY.synced[k]=j;SY.lj[k]=j;return true}
-  function pull(){if(!sb||!userId)return Promise.resolve();return sb.from(TBL).select('key,value,updated_at').not('key','like','img_%').then(r=>{if(r.error)return;let chg=false;(r.data||[]).forEach(row=>{if(apply(row.key,row.value,row.updated_at))chg=true});if(migrate())chg=true;persistQuiet();if(chg){housekeeping();render()}fetchImgs();flushImgs()})}
+  const tsEq=(a,b)=>!!a&&!!b&&Date.parse(a)===Date.parse(b);
+  function push(){if(!sb||!userId||pushing||!pulled)return;const keys=Object.keys(SY.dirty).filter(k=>PKEYS.includes(k));if(!keys.length)return;pushing=true;
+    sb.from(TBL).select('key,updated_at').eq('user_id',userId).in('key',keys).then(q=>{if(q.error){pushing=false;return}
+      if((q.data||[]).some(row=>!tsEq(row.updated_at,SY.ts[row.key]))&&rp<3){rp++;pushing=false;pull().then(schedule);return}rp=0;
+      const sent={},at={},rows=keys.map(k=>{sent[k]=JSON.stringify(S[k]);at[k]=new Date(Math.min(Date.now(),SY.mt[k]||Date.now())).toISOString();return{user_id:userId,key:k,value:S[k],device:DEV+'|v'+APP_VER,updated_at:at[k]}});
+      return sb.from(TBL).upsert(rows,{onConflict:'user_id,key'}).then(r=>{pushing=false;if(r.error)return;keys.forEach(k=>{SY.synced[k]=sent[k];SY.ts[k]=at[k];if(JSON.stringify(S[k])===sent[k]){delete SY.dirty[k];delete SY.mt[k]}});persistQuiet();if(Object.keys(SY.dirty).length)schedule()})}).then(()=>{},()=>{pushing=false})}
+  function apply(k,v,ts){if(PKEYS.indexOf(k)<0)return false;if(ts)SY.ts[k]=ts;const rj=JSON.stringify(v),lj=JSON.stringify(S[k]);
+    if(!SY.dirty[k]){SY.synced[k]=rj;if(rj===lj)return false;S[k]=v;SY.lj[k]=rj;return true}
+    let b;try{b=SY.synced[k]!==undefined?JSON.parse(SY.synced[k]):undefined}catch(e){}
+    const ln=(SY.mt[k]||0)>(Date.parse(ts||'')||0),m=k==='nextId'?Math.max(+S[k]||0,+v||0):m3(b,S[k],v,ln),mj=JSON.stringify(m);
+    SY.synced[k]=rj;if(mj===rj){delete SY.dirty[k];delete SY.mt[k]}S[k]=m;SY.lj[k]=mj;return mj!==lj}
+  function pull(){if(!sb||!userId)return Promise.resolve();return sb.from(TBL).select('key,value,updated_at').not('key','like','img_%').then(r=>{if(r.error)return;let chg=false;(r.data||[]).forEach(row=>{if(apply(row.key,row.value,row.updated_at))chg=true});pulled=true;if(fixNextId())chg=true;if(migrate())chg=true;persist();if(chg){housekeeping();render()}fetchImgs();flushImgs()})}
   function imgQ(){try{return JSON.parse(localStorage.getItem('ag_imgq')||'[]')}catch(e){return[]}}
   function setQ(q){try{localStorage.setItem('ag_imgq',JSON.stringify(q))}catch(e){}}
   function pushImg(pid){const q=imgQ();if(!q.includes(pid)){q.push(pid);setQ(q)}flushImgs()}
   function flushImgs(){if(!sb||!userId)return;imgQ().forEach(pid=>{const d=IMG[pid];(d?Promise.resolve(d):IDB.get(pid)).then(d2=>{if(!d2){setQ(imgQ().filter(x=>x!==pid));return}
-    return sb.from(TBL).upsert({user_id:userId,key:'img_'+pid,value:{d:d2},device:DEV,updated_at:new Date().toISOString()},{onConflict:'user_id,key'}).then(r=>{if(!r.error)setQ(imgQ().filter(x=>x!==pid))})}).catch(()=>{})})}
+    return sb.from(TBL).upsert({user_id:userId,key:'img_'+pid,value:{d:d2},device:DEV+'|v'+APP_VER,updated_at:new Date().toISOString()},{onConflict:'user_id,key'}).then(r=>{if(!r.error)setQ(imgQ().filter(x=>x!==pid))})}).catch(()=>{})})}
   function delImg(pid){setQ(imgQ().filter(x=>x!==pid));if(sb&&userId)sb.from(TBL).delete().eq('user_id',userId).eq('key','img_'+pid).then(()=>{},()=>{})}
   function fetchImgs(){loadImgs().then(n=>{if(n)render();const miss=(S.recettes||[]).map(r=>r.photo).filter(p=>p&&!IMG[p]);if(!miss.length||!sb||!userId)return;
     sb.from(TBL).select('key,value').in('key',miss.map(p=>'img_'+p)).then(r=>{if(r.error)return;let got=0;(r.data||[]).forEach(row=>{const pid=row.key.slice(4);if(row.value&&row.value.d){IMG[pid]=row.value.d;IDB.put(pid,row.value.d).catch(()=>{});got++}});if(got)render()})})}
-  function subscribe(){if(subscribed)return;subscribed=true;sb.channel('ag-sync').on('postgres_changes',{event:'*',schema:'public',table:TBL},p=>{const row=p.new;if(!row||row.device===DEV||!row.key)return;if(row.key.startsWith('img_')){if(row.value&&row.value.d){const pid=row.key.slice(4);IMG[pid]=row.value.d;IDB.put(pid,row.value.d).catch(()=>{});render()}return}if(apply(row.key,row.value,row.updated_at)){persistQuiet();render();if(row.key==='recettes')fetchImgs()}}).subscribe(st=>{if(st==='SUBSCRIBED')pull()})}
+  function subscribe(){if(subscribed)return;subscribed=true;sb.channel('ag-sync').on('postgres_changes',{event:'*',schema:'public',table:TBL},p=>{const row=p.new;if(!row||!row.key||String(row.device||'').split('|')[0]===DEV)return;if(row.key.startsWith('img_')){if(row.value&&row.value.d){const pid=row.key.slice(4);IMG[pid]=row.value.d;IDB.put(pid,row.value.d).catch(()=>{});render()}return}if(apply(row.key,row.value,row.updated_at)){persistQuiet();render();if(row.key==='recettes')fetchImgs()}}).subscribe(st=>{if(st==='SUBSCRIBED')pull()})}
   function connect(ses){userId=ses.user.id;setAuthed(true);hideGate();pull().then(()=>{push();subscribe();refreshPush()})}
   function boot(){const lib=window.supabase;if(sb||!lib||!lib.createClient)return;sb=lib.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
     sb.auth.getSession().then(r=>{const ses=r&&r.data&&r.data.session;if(ses)connect(ses);else if(authed()&&!navigator.onLine)hideGate();else{setAuthed(false);showGate()}},()=>{authed()?hideGate():showGate()});
@@ -3304,7 +3330,7 @@ window.sync=(function(){
     navigator.serviceWorker.ready.then(reg=>reg.pushManager.getSubscription()).then(sub=>{if(sub){S.pushOn=true;savePush(sub.toJSON())}}).catch(()=>{})}
   return{schedule,push,pull,boot,signIn,pushImg,delImg,fetchImgs,savePush,testPush,refreshPush,ready:()=>!!sb};
 })();
-function persistQuiet(){const state={};PKEYS.forEach(k=>{state[k]=S[k];SY.lj[k]=JSON.stringify(S[k])});try{localStorage.setItem(LSK,JSON.stringify({state,synced:SY.synced,dirty:SY.dirty,mt:SY.mt}))}catch(e){}}
+function persistQuiet(){const state={};PKEYS.forEach(k=>{state[k]=S[k];SY.lj[k]=JSON.stringify(S[k])});try{localStorage.setItem(LSK,JSON.stringify({state,synced:SY.synced,dirty:SY.dirty,mt:SY.mt,ts:SY.ts}))}catch(e){}}
 let gateEl=null;
 function showGate(){if(gateEl){gateEl.hidden=false;return}
   gateEl=document.createElement('div');gateEl.className='gate';
@@ -3335,7 +3361,7 @@ if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=
 render();
 loadWeather();
 (function waitLib(n){if(window.supabase&&window.supabase.createClient)sync.boot();else if(n<60)setTimeout(()=>waitLib(n+1),250);else{authed()?hideGate():showGate()}})(0);
-const APP_VER='200';
+const APP_VER='201';
 if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{}));
 function checkUpdate(){if(location.protocol!=='https:'||!navigator.onLine)return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(v=>{
