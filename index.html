@@ -1369,7 +1369,9 @@ function persist(){const state={};PKEYS.forEach(k=>{state[k]=S[k];const j=JSON.s
  if(window.sync)sync.schedule()}
 const nowMs=()=>Date.now();
 const visible=it=>!it.timer&&!(it.done&&it.doneAt&&nowMs()-it.doneAt>864e5);
-function migrate(){if(!S.flags)S.flags={};let ch=false;
+/* Installation neuve : les reconstructions (wb1, corps, cheveux…) passent après certains nettoyages ; on refait ces nettoyages une fois à la fin pour que le résultat soit le même que chez toi. */
+function migrate(){if(!S.flags)S.flags={};const fresh=!S.flags.wb1;let ch=migrate1();if(fresh&&S.flags.wb1){['sup2','del1','off1'].forEach(k=>delete S.flags[k]);migrate1();ch=true}return ch}
+function migrate1(){if(!S.flags)S.flags={};let ch=false;
   if(!S.flags.off1&&Array.isArray(S.care)){const st='2026-11-30',y='2026-11-29';S.flags.wbStart=st;S.care.forEach(c=>{if(!['visage','cheveux','corps','sportm','complements'].includes(c.sec))return;if(BODY_IPL[c.hk])return;c.last=y;delete c.next;delete c.chk;delete c.wbPrev});['skinPd','hairPd','bodyPd'].forEach(k=>S.flags[k]=st);['wbV','wbSteps','wbShort','wbShift','wbNew'].forEach(k=>delete S.flags[k]);S.flags.off1=1;ch=true}
   if(!S.flags.mask1&&Array.isArray(S.care)){S.care.forEach(c=>{if(c.sec==='visage'&&c.sub==='masqueV'){c.days=[2];delete c.next}});S.flags.mask1=1;ch=true}
   if(!S.flags.acid2&&Array.isArray(S.care)){S.care.forEach(c=>{if(c.sec==='corps'&&(c.hk==='fraise'||c.hk==='coudes')&&Array.isArray(c.days)){c.days=[1,4];delete c.next}});S.flags.acid2=1;ch=true}
@@ -1393,7 +1395,7 @@ function migrate(){if(!S.flags)S.flags={};let ch=false;
     const nv=[mk('visage','serum','Routine du matin',by('visage',/matin/),{freq:1,paused:false,moments:['matin']}),mk('visage','serum','Routine du soir',by('visage',/soir/),{freq:1,paused:false,moments:['soir']}),mk('visage','guasha','Gua sha',by('visage',/gua/)),mk('visage','masque','Masque',by('visage',/masque/)),mk('visage','mousse','Nettoyage complet'),mk('visage','pince','Épilation sourcils'),
       mk('cheveux','huile','Huile',by('cheveux',/huile/)),mk('cheveux','brosse','Masque',by('cheveux',/masque/)),mk('cheveux','serum','Soin du cuir chevelu',by('cheveux',/cuir/)),mk('cheveux','coloration','Repousse'),mk('cheveux','ciseaux','Couper les cheveux'),
       mk('corps','brossesec','Brossage à sec',by('corps',/massage|brossage/)),mk('corps','tube','Gommage',by('corps',/gommage/)),mk('corps','massage','Drainage lymphatique'),mk('corps','rasoir','Épilation')];
-    S.care=S.care.filter(c=>!['visage','cheveux','corps','complements','recette'].includes(c.sec)).map(c=>c.sec==='journal'&&norm(c.title)==='triage'?{...c,title:'Rangement'}:c).concat(nv);
+    S.care=S.care.filter(c=>c.sub==='manucure'||!['visage','cheveux','corps','complements','recette'].includes(c.sec)).map(c=>c.sec==='journal'&&norm(c.title)==='triage'?{...c,title:'Rangement'}:c).concat(nv);
     S.flags.moi2=1;ch=true}
   if(!S.flags.menage2){S.chores.forEach(c=>{if(c.zone==='vetements'&&norm(c.title)==='nettoyer')c.sub='lessive';if(c.zone==='sdb'&&norm(c.title)==='nettoyer')c.sub='sol';if(!c.paused&&st(c).left>=1){c.paused=true;delete c.next}else if(!c.paused&&!c.next){c.next=nextOf(c)}});S.flags.menage2=1;ch=true}if(!S.flags.moi3){const MAP={visage:{'routine du matin':'matin','routine du soir':'soir','masque':'masqueV','masque visage':'masqueV'},cheveux:{'huile':'huile2','huile sur les pointes':'huile2','couper les cheveux':'ciseaux2'}};S.care.forEach(c=>{const t=MAP[c.sec]&&MAP[c.sec][norm(c.title)];if(t)c.sub=t});S.flags.moi3=1;ch=true}
   if(!S.flags.moi4){const MAP={visage:{'gua sha':'gs'},cheveux:{'soin du cuir chevelu':'brosse2','repousse':'repousse2'}};S.care.forEach(c=>{const t=MAP[c.sec]&&MAP[c.sec][norm(c.title)];if(t)c.sub=t});S.flags.moi4=1;ch=true}
@@ -3361,7 +3363,7 @@ if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=
 render();
 loadWeather();
 (function waitLib(n){if(window.supabase&&window.supabase.createClient)sync.boot();else if(n<60)setTimeout(()=>waitLib(n+1),250);else{authed()?hideGate():showGate()}})(0);
-const APP_VER='201';
+const APP_VER='202';
 if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{}));
 function checkUpdate(){if(location.protocol!=='https:'||!navigator.onLine)return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(v=>{
