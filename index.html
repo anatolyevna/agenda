@@ -1362,10 +1362,10 @@ function compressImg(file){return new Promise((ok,ko)=>{const u=URL.createObject
 function loadImgs(){const ids=(S.recettes||[]).map(r=>r.photo).filter(p=>p&&!IMG[p]);if(!ids.length)return Promise.resolve(0);return Promise.all(ids.map(p=>IDB.get(p).then(d=>{if(d)IMG[p]=d}).catch(()=>{}))).then(()=>ids.length)}
 const LSK='ag_state_v1';
 let W=null;try{W=JSON.parse(localStorage.getItem('ag_weather')||'null')}catch(e){}
-let SY={synced:{},dirty:{}};
-(function loadLocal(){let o=null;try{o=JSON.parse(localStorage.getItem(LSK)||'null')}catch(e){}if(o){PKEYS.forEach(k=>{if(o.state&&o.state[k]!==undefined)S[k]=o.state[k]});SY.synced=o.synced||{};SY.dirty=o.dirty||{};PKEYS.forEach(k=>{if(SY.synced[k]===undefined&&!SY.dirty[k])SY.synced[k]=JSON.stringify(S[k])})}else{PKEYS.forEach(k=>{SY.synced[k]=JSON.stringify(S[k])})}})();
-function persist(){const state={};PKEYS.forEach(k=>{state[k]=S[k];const j=JSON.stringify(S[k]);if(j!==SY.synced[k])SY.dirty[k]=1;else delete SY.dirty[k]});
- try{localStorage.setItem(LSK,JSON.stringify({state,synced:SY.synced,dirty:SY.dirty}))}catch(e){}
+let SY={synced:{},dirty:{},mt:{},lj:{}};
+(function loadLocal(){setTimeout(()=>{PKEYS.forEach(k=>{SY.lj[k]=JSON.stringify(S[k])})},0);let o=null;try{o=JSON.parse(localStorage.getItem(LSK)||'null')}catch(e){}if(o){PKEYS.forEach(k=>{if(o.state&&o.state[k]!==undefined)S[k]=o.state[k]});SY.synced=o.synced||{};SY.dirty=o.dirty||{};SY.mt=o.mt||{};PKEYS.forEach(k=>{if(SY.synced[k]===undefined&&!SY.dirty[k])SY.synced[k]=JSON.stringify(S[k])})}else{PKEYS.forEach(k=>{SY.synced[k]=JSON.stringify(S[k])})}})();
+function persist(){const state={};PKEYS.forEach(k=>{state[k]=S[k];const j=JSON.stringify(S[k]);if(SY.lj[k]!==undefined&&SY.lj[k]!==j)SY.mt[k]=Date.now();SY.lj[k]=j;if(j!==SY.synced[k])SY.dirty[k]=1;else{delete SY.dirty[k];delete SY.mt[k]}});
+ try{localStorage.setItem(LSK,JSON.stringify({state,synced:SY.synced,dirty:SY.dirty,mt:SY.mt}))}catch(e){}
  if(window.sync)sync.schedule()}
 const nowMs=()=>Date.now();
 const visible=it=>!it.timer&&!(it.done&&it.doneAt&&nowMs()-it.doneAt>864e5);
@@ -3278,9 +3278,9 @@ window.sync=(function(){
   function schedule(){if(!userId)return;clearTimeout(timer);timer=setTimeout(push,700)}
   function push(){if(!sb||!userId||pushing)return;const keys=Object.keys(SY.dirty);if(!keys.length)return;pushing=true;
     const sent={},now=new Date().toISOString(),rows=keys.map(k=>{sent[k]=JSON.stringify(S[k]);return{user_id:userId,key:k,value:S[k],device:DEV,updated_at:now}});
-    sb.from(TBL).upsert(rows,{onConflict:'user_id,key'}).then(r=>{pushing=false;if(r.error)return;keys.forEach(k=>{SY.synced[k]=sent[k];if(JSON.stringify(S[k])===sent[k])delete SY.dirty[k]});persistQuiet();if(Object.keys(SY.dirty).length)schedule()},()=>{pushing=false})}
-  function apply(k,v){if(PKEYS.indexOf(k)<0||SY.dirty[k])return false;const j=JSON.stringify(v);if(j===JSON.stringify(S[k])){SY.synced[k]=j;return false}S[k]=v;SY.synced[k]=j;return true}
-  function pull(){if(!sb||!userId)return Promise.resolve();return sb.from(TBL).select('key,value').not('key','like','img_%').then(r=>{if(r.error)return;let chg=false;(r.data||[]).forEach(row=>{if(apply(row.key,row.value))chg=true});if(migrate())chg=true;persistQuiet();if(chg){housekeeping();render()}fetchImgs();flushImgs()})}
+    sb.from(TBL).upsert(rows,{onConflict:'user_id,key'}).then(r=>{pushing=false;if(r.error)return;keys.forEach(k=>{SY.synced[k]=sent[k];if(JSON.stringify(S[k])===sent[k]){delete SY.dirty[k];delete SY.mt[k]}});persistQuiet();if(Object.keys(SY.dirty).length)schedule()},()=>{pushing=false})}
+  function apply(k,v,ts){if(PKEYS.indexOf(k)<0)return false;if(SY.dirty[k]){const rt=Date.parse(ts||'')||0;if(!(rt>(SY.mt[k]||0)))return false;delete SY.dirty[k];delete SY.mt[k]}const j=JSON.stringify(v);if(j===JSON.stringify(S[k])){SY.synced[k]=j;return false}S[k]=v;SY.synced[k]=j;SY.lj[k]=j;return true}
+  function pull(){if(!sb||!userId)return Promise.resolve();return sb.from(TBL).select('key,value,updated_at').not('key','like','img_%').then(r=>{if(r.error)return;let chg=false;(r.data||[]).forEach(row=>{if(apply(row.key,row.value,row.updated_at))chg=true});if(migrate())chg=true;persistQuiet();if(chg){housekeeping();render()}fetchImgs();flushImgs()})}
   function imgQ(){try{return JSON.parse(localStorage.getItem('ag_imgq')||'[]')}catch(e){return[]}}
   function setQ(q){try{localStorage.setItem('ag_imgq',JSON.stringify(q))}catch(e){}}
   function pushImg(pid){const q=imgQ();if(!q.includes(pid)){q.push(pid);setQ(q)}flushImgs()}
@@ -3289,7 +3289,7 @@ window.sync=(function(){
   function delImg(pid){setQ(imgQ().filter(x=>x!==pid));if(sb&&userId)sb.from(TBL).delete().eq('user_id',userId).eq('key','img_'+pid).then(()=>{},()=>{})}
   function fetchImgs(){loadImgs().then(n=>{if(n)render();const miss=(S.recettes||[]).map(r=>r.photo).filter(p=>p&&!IMG[p]);if(!miss.length||!sb||!userId)return;
     sb.from(TBL).select('key,value').in('key',miss.map(p=>'img_'+p)).then(r=>{if(r.error)return;let got=0;(r.data||[]).forEach(row=>{const pid=row.key.slice(4);if(row.value&&row.value.d){IMG[pid]=row.value.d;IDB.put(pid,row.value.d).catch(()=>{});got++}});if(got)render()})})}
-  function subscribe(){if(subscribed)return;subscribed=true;sb.channel('ag-sync').on('postgres_changes',{event:'*',schema:'public',table:TBL},p=>{const row=p.new;if(!row||row.device===DEV||!row.key)return;if(row.key.startsWith('img_')){if(row.value&&row.value.d){const pid=row.key.slice(4);IMG[pid]=row.value.d;IDB.put(pid,row.value.d).catch(()=>{});render()}return}if(apply(row.key,row.value)){persistQuiet();render();if(row.key==='recettes')fetchImgs()}}).subscribe(st=>{if(st==='SUBSCRIBED')pull()})}
+  function subscribe(){if(subscribed)return;subscribed=true;sb.channel('ag-sync').on('postgres_changes',{event:'*',schema:'public',table:TBL},p=>{const row=p.new;if(!row||row.device===DEV||!row.key)return;if(row.key.startsWith('img_')){if(row.value&&row.value.d){const pid=row.key.slice(4);IMG[pid]=row.value.d;IDB.put(pid,row.value.d).catch(()=>{});render()}return}if(apply(row.key,row.value,row.updated_at)){persistQuiet();render();if(row.key==='recettes')fetchImgs()}}).subscribe(st=>{if(st==='SUBSCRIBED')pull()})}
   function connect(ses){userId=ses.user.id;setAuthed(true);hideGate();pull().then(()=>{push();subscribe();refreshPush()})}
   function boot(){const lib=window.supabase;if(sb||!lib||!lib.createClient)return;sb=lib.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
     sb.auth.getSession().then(r=>{const ses=r&&r.data&&r.data.session;if(ses)connect(ses);else if(authed()&&!navigator.onLine)hideGate();else{setAuthed(false);showGate()}},()=>{authed()?hideGate():showGate()});
@@ -3304,7 +3304,7 @@ window.sync=(function(){
     navigator.serviceWorker.ready.then(reg=>reg.pushManager.getSubscription()).then(sub=>{if(sub){S.pushOn=true;savePush(sub.toJSON())}}).catch(()=>{})}
   return{schedule,push,pull,boot,signIn,pushImg,delImg,fetchImgs,savePush,testPush,refreshPush,ready:()=>!!sb};
 })();
-function persistQuiet(){const state={};PKEYS.forEach(k=>state[k]=S[k]);try{localStorage.setItem(LSK,JSON.stringify({state,synced:SY.synced,dirty:SY.dirty}))}catch(e){}}
+function persistQuiet(){const state={};PKEYS.forEach(k=>{state[k]=S[k];SY.lj[k]=JSON.stringify(S[k])});try{localStorage.setItem(LSK,JSON.stringify({state,synced:SY.synced,dirty:SY.dirty,mt:SY.mt}))}catch(e){}}
 let gateEl=null;
 function showGate(){if(gateEl){gateEl.hidden=false;return}
   gateEl=document.createElement('div');gateEl.className='gate';
@@ -3335,7 +3335,7 @@ if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=
 render();
 loadWeather();
 (function waitLib(n){if(window.supabase&&window.supabase.createClient)sync.boot();else if(n<60)setTimeout(()=>waitLib(n+1),250);else{authed()?hideGate():showGate()}})(0);
-const APP_VER='199';
+const APP_VER='200';
 if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{}));
 function checkUpdate(){if(location.protocol!=='https:'||!navigator.onLine)return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(v=>{
