@@ -400,6 +400,7 @@ nav button:not(.on) svg{filter:saturate(.85);opacity:.95}
 .daterow{display:flex;align-items:center;justify-content:space-between;gap:10px}
 
 @media (min-width:700px){.leg{justify-content:center}.wcol .ic{width:54px;height:54px;border-radius:17px}.wcol .ic>svg:first-child{width:40px;height:40px}.wcol b{font-size:24px}.wcol small{font-size:12.5px}.mc b{font-size:19px}.mc{gap:7px;padding-top:9px}.mdots{gap:5px;max-width:64px}.mdots i{width:12px;height:12px;border-radius:6px}.mcake svg{width:32px;height:32px}.cyd{width:11px!important;height:13px!important;margin-left:-5.5px!important;bottom:5px!important}}
+@media (min-width:1000px) and (orientation:landscape){.mc{gap:3px;padding-top:5px}.mc b{line-height:1.15}.mc .mcake{margin:0}.mc .mcake svg{width:25px;height:25px}}
 </style>
 </head>
 <body>
@@ -3363,7 +3364,7 @@ if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=
 render();
 loadWeather();
 (function waitLib(n){if(window.supabase&&window.supabase.createClient)sync.boot();else if(n<60)setTimeout(()=>waitLib(n+1),250);else{authed()?hideGate():showGate()}})(0);
-const APP_VER='202';
+const APP_VER='203';
 if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{}));
 function checkUpdate(){if(location.protocol!=='https:'||!navigator.onLine)return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(v=>{
