@@ -409,6 +409,7 @@ nav button:not(.on) svg{filter:saturate(.85);opacity:.95}
 .today-btn.away{background:var(--red);color:#FFFBF5}
 .cart{flex-wrap:wrap}.cartft{flex-basis:100%;display:flex;justify-content:flex-end;margin-top:-4px}.cartclr{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:17px;background:color-mix(in srgb,var(--red) 12%,var(--card));color:var(--red);font-size:13px;font-weight:700;border:1px solid color-mix(in srgb,var(--red) 25%,var(--card))}
 .wbsetp{margin-top:16px;display:flex;align-items:center;gap:10px;padding:10px;border-radius:24px;background:color-mix(in srgb,#B9AFC4 24%,var(--card));border:1px solid color-mix(in srgb,#B9AFC4 50%,var(--card));box-shadow:inset 0 3px 7px rgba(107,90,85,.16),inset 0 -1px 0 rgba(255,255,255,.6)}.wbsetp .wbset3{flex:1}
+.mdots:has(.msp):has(.mcake:not(.msp)) .mcake{margin:0}.mdots:has(.msp):has(.mcake:not(.msp)) .mcake svg{width:17px;height:17px}.mdots:has(.msp):has(.mcake:not(.msp)){column-gap:1px}
 </style>
 </head>
 <body>
@@ -3377,7 +3378,7 @@ if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=
 render();
 loadWeather();
 (function waitLib(n){if(window.supabase&&window.supabase.createClient)sync.boot();else if(n<60)setTimeout(()=>waitLib(n+1),250);else{authed()?hideGate():showGate()}})(0);
-const APP_VER='211';
+const APP_VER='212';
 if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{}));
 function checkUpdate(){if(location.protocol!=='https:'||!navigator.onLine)return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(v=>{
