@@ -9,8 +9,8 @@
 <meta name="apple-mobile-web-app-title" content="Agenda">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#FCF4EB">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest?v=2">
+<link rel="apple-touch-icon" href="icon-180.png?v=2">
 <script async id="sbjs" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&family=Nunito:wght@400;500;600;700;800&display=swap">
@@ -1384,7 +1384,7 @@ const nowMs=()=>Date.now();
 const visible=it=>!it.timer&&!(it.done&&it.doneAt&&nowMs()-it.doneAt>864e5);
 /* Installation neuve : les reconstructions (wb1, corps, cheveux…) passent après certains nettoyages ; on refait ces nettoyages une fois à la fin pour que le résultat soit le même que chez toi. */
 function migrate(){if(!S.flags)S.flags={};const fresh=!S.flags.wb1;let ch=migrate1();if(fresh&&S.flags.wb1){['sup2','del1','off1'].forEach(k=>delete S.flags[k]);migrate1();ch=true}return ch}
-function migrate1(){if(!S.flags)S.flags={};let ch=false;
+function migrate1(){if(!S.flags)S.flags={};let ch=false;if(S.flags.wbTonight){delete S.flags.wbTonight;ch=true}
   if(!S.flags.off1&&Array.isArray(S.care)){const st='2026-11-30',y='2026-11-29';S.flags.wbStart=st;S.care.forEach(c=>{if(!['visage','cheveux','corps','sportm','complements'].includes(c.sec))return;if(BODY_IPL[c.hk])return;c.last=y;delete c.next;delete c.chk;delete c.wbPrev});['skinPd','hairPd','bodyPd'].forEach(k=>S.flags[k]=st);['wbV','wbSteps','wbShort','wbShift','wbNew'].forEach(k=>delete S.flags[k]);S.flags.off1=1;ch=true}
   if(!S.flags.mask1&&Array.isArray(S.care)){S.care.forEach(c=>{if(c.sec==='visage'&&c.sub==='masqueV'){c.days=[2];delete c.next}});S.flags.mask1=1;ch=true}
   if(!S.flags.acid2&&Array.isArray(S.care)){S.care.forEach(c=>{if(c.sec==='corps'&&(c.hk==='fraise'||c.hk==='coudes')&&Array.isArray(c.days)){c.days=[1,4];delete c.next}});S.flags.acid2=1;ch=true}
@@ -1940,7 +1940,6 @@ function wbPhaseHint(){const f=S.flags,L=[['skin','Visage',skinPh(),SKIN_PH],['h
   for(const [k,n,p,P] of L){const d=(WB_PHDUR[k]||{})[p];if(!d)continue;const st=f[k+'Pd'];if(!st)continue;const days=diff(st,TODAY);if(days<d)continue;if(f[k+'Snooze']&&f[k+'Snooze']>TODAY)continue;
     return `<div class="wbhint"><span>${n} : ${Math.round(days/7)} semaine${days>=14?'s':''} en phase ${p} (${P[p][0]}). Passer en phase ${p+1} ?</span><button data-a="wbset">Voir</button><button data-a="wbsnooze" data-v="${k}">Plus tard</button></div>`}
   return ''}
-function wbTonight(){try{if(wbPre()){const v={d:TODAY,n:0,mask:false};if(JSON.stringify(S.flags.wbTonight)!==JSON.stringify(v))S.flags.wbTonight=v;return}const due=S.care.filter(c=>(WB_SECS.includes(c.sec))&&c.sec!=='complements'&&wbDue(c)&&!wbDone(c)&&wbMom(c)==='soir');const n=due.length+wbAdvice('soir',due).filter(o=>!o.done).length,mask=due.some(c=>c.sub==='masqueV'),v={d:TODAY,n,mask};if(JSON.stringify(S.flags.wbTonight)!==JSON.stringify(v))S.flags.wbTonight=v}catch(e){}}
 const WB_IC={cheveux:{refresh:'n_href',express:'n_hexp',complet:'n_hlav',sport:'n_hspo',massage:'n_hmas'},corps:{fermete:'n_ferm',incarnes:'n_inc',express:'n_bexp',complete:'n_bcomp',fraise:'n_fraise',acne:'n_dos',exfo:'n_exfo',ipl_j:'n_iplj',ipl_a:'n_ipla',ipl_m:'n_iplm',cibles:'n_cib'}};
 const icOf=c=>(WB_IC[c.sec]||{})[c.hk]||c.sub;
 function wbMarkNew(sec,before){const after=S.care.filter(c=>c.sec===sec&&wbEl(c)).map(c=>c.id),nw=after.filter(id=>!before.includes(id)),N={...(S.flags.wbNew||{})};nw.forEach(id=>N[id]=TODAY);Object.keys(N).forEach(k=>{if(diff(N[k],TODAY)>=7||!after.includes(+k)&&S.care.some(c=>c.id===+k&&c.sec===sec))delete N[k]});S.flags.wbNew=N}
@@ -2250,7 +2249,7 @@ function sheetHTML(){
 }
 
 function admCenter(){document.querySelectorAll('.adm').forEach(a=>{a.style.removeProperty('--ns');const r=a.getBoundingClientRect();if(!r.width)return;a.style.setProperty('--ns',Math.round(innerHeight*.56-(r.top+r.height/2))+'px')})}
-function render(){try{if(S.care&&S.flags){wbTonight()}if(S.toast&&S.toast!==S._toastShown){S._toastShown=S.toast;clearTimeout(window._tT);window._tT=setTimeout(()=>{S.toast='';S._toastShown='';render()},2500);try{navigator.vibrate&&navigator.vibrate(30)}catch(e){}}else if(!S.toast)S._toastShown='';renderInner()}finally{persist();requestAnimationFrame(()=>{try{admCenter();decoGuard();legAlign()}catch(e){}})}}
+function render(){try{if(S.toast&&S.toast!==S._toastShown){S._toastShown=S.toast;clearTimeout(window._tT);window._tT=setTimeout(()=>{S.toast='';S._toastShown='';render()},2500);try{navigator.vibrate&&navigator.vibrate(30)}catch(e){}}else if(!S.toast)S._toastShown='';renderInner()}finally{persist();requestAnimationFrame(()=>{try{admCenter();decoGuard();legAlign()}catch(e){}})}}
 addEventListener('resize',()=>{admCenter();decoGuard();legAlign()});if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{try{legAlign()}catch(e){}});
 function renderInner(){
   const ph=document.getElementById('phone');
@@ -3378,7 +3377,7 @@ if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=
 render();
 loadWeather();
 (function waitLib(n){if(window.supabase&&window.supabase.createClient)sync.boot();else if(n<60)setTimeout(()=>waitLib(n+1),250);else{authed()?hideGate():showGate()}})(0);
-const APP_VER='212';
+const APP_VER='213';
 if('serviceWorker' in navigator&&location.protocol==='https:')window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{}));
 function checkUpdate(){if(location.protocol!=='https:'||!navigator.onLine)return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(v=>{
